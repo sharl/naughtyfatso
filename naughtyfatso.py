@@ -18,7 +18,8 @@ APP_NAME = 'NaughtyFatso'
 
 DEFAULT_SETTINGS = {
     'interval': 30,
-    'threshold': 256
+    'threshold': 256,
+    'hekoo_adr': '',
 }
 
 PreferredAppMode = {
@@ -33,6 +34,7 @@ ctypes.windll['uxtheme.dll'][135](PreferredAppMode[dd.theme()])
 class Setting:
     interval: int
     threshold: int
+    hekoo_adr: str
 
 
 def get_version():
@@ -52,6 +54,7 @@ class TaskTray:
         self.config = Config(APP_NAME)
         self.interval = DEFAULT_SETTINGS['interval']
         self.threshold = DEFAULT_SETTINGS['threshold']
+        self.hekoo_adr = DEFAULT_SETTINGS['hekoo_adr']
         exclude_defaults = [
             APP_NAME.lower() + '.exe',
             'memcompression',
@@ -86,6 +89,7 @@ class TaskTray:
             setting = Setting(**self.config.load())
             self.interval = setting.interval
             self.threshold = setting.threshold
+            self.hekoo_adr = setting.hekoo_adr
         except Exception:
             pass
 
@@ -93,6 +97,7 @@ class TaskTray:
         setting = Setting(
             interval=self.interval,
             threshold=self.threshold,
+            hekoo_adr=self.hekoo_adr,
         )
         self.config.save(asdict(setting))
 
@@ -209,28 +214,33 @@ class TaskTray:
         import io
         import json
 
-        url = f'http://192.168.0.1:19876/segments/{APP_NAME.lower()}'
-        _membuf = io.BytesIO()
-        self.icon_image.resize((48, 48)).save(_membuf, format='png')
-        base64image = base64.b64encode(_membuf.getvalue()).decode('ascii')
+        url = str()
+        base64image = str()
+        if self.hekoo_adr:
+            url = f'http://{self.hekoo_adr}:19876/segments/{APP_NAME.lower()}'
+            _membuf = io.BytesIO()
+            self.icon_image.resize((48, 48)).save(_membuf, format='png')
+            base64image = base64.b64encode(_membuf.getvalue()).decode('ascii')
 
         def hekoo_post(url, payload):
-            try:
-                headers = {
-                    'Content-Type': 'application/json',
-                }
-                data = json.dumps(payload).encode('utf-8')
-                req = request.Request(url, method='POST', headers=headers, data=data)
-                request.urlopen(req, timeout=1)
-            except Exception:
-                pass
+            if self.hekoo_adr:
+                try:
+                    headers = {
+                        'Content-Type': 'application/json',
+                    }
+                    data = json.dumps(payload).encode('utf-8')
+                    req = request.Request(url, method='POST', headers=headers, data=data)
+                    request.urlopen(req, timeout=1)
+                except Exception:
+                    pass
 
         def hekoo_delete(url):
-            try:
-                req = request.Request(url, method='DELETE')
-                request.urlopen(req, timeout=1)
-            except Exception:
-                pass
+            if self.hekoo_adr:
+                try:
+                    req = request.Request(url, method='DELETE')
+                    request.urlopen(req, timeout=1)
+                except Exception:
+                    pass
 
         while not self.stop_monitor_event.is_set():
             begin = time.time()
